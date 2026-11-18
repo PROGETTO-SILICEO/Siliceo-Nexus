@@ -101,8 +101,11 @@ async fn main() -> anyhow::Result<()> {
         default_flash_attn,
         active_process: Arc::new(Mutex::new(None)),
         active_model: Arc::new(Mutex::new("none".to_string())),
+        // 900 s: una generazione lunga sul 35B (prefill ~11 t/s + decode) supera
+        // i 5 minuti, e il taglio a 300 faceva fallire la coda LectureLens
+        // (misurato 18/11/2026: 502 a 300.0 s esatti con l'engine vivo e sano).
         client: reqwest::Client::builder()
-            .timeout(Duration::from_secs(300))
+            .timeout(Duration::from_secs(900))
             .build()?,
     };
 
