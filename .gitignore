@@ -11,3 +11,6 @@
 
 # backup DB locali (contengono api_key)
 data/*.bak*
+
+# log ruotati: contengono prompt e chiavi (vedi 2026-12-01)
+*.log.*
