@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 use tower_http::cors::{Any, CorsLayer};
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -116,6 +116,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/health", get(handle_health))
+        .route("/gpu", get(handle_gpu))
         .route("/v1/models", get(handle_list_models))
         .route("/models", get(handle_list_models))
         .route("/v1/switch_model", post(handle_switch_model))
@@ -123,7 +124,12 @@ async fn main() -> anyhow::Result<()> {
         .route("/v1/chat/completions", post(handle_proxy_chat))
         .route("/v1/completions", post(handle_proxy_chat))
         .layer(cors)
-        .with_state(state);
+        .with_state(state.clone());
+
+    // Se BEELLAMA_DEFAULT_MODEL e' impostato, carica quel modello all'avvio.
+    // Serve a non restare "freddi" dopo un riavvio del servizio: senza un
+    // modello su :8086 ogni richiesta del nexus finisce in 502.
+    tokio::spawn(maybe_autoload(state));
 
     let listen_addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
     info!("🚀 BeeLlama Switcher (Rust) in ascolto su http://{}", listen_addr);
@@ -149,6 +155,54 @@ async fn handle_health(State(state): State<AppState>) -> Json<serde_json::Value>
     }))
 }
 
+/// Statistiche GPU reali dalla 2070. Contratto consumato dal nexus
+/// (`dashboard.rs`): utilization_pct, memory_used_mib, memory_total_mib,
+/// temperature_c. Se nvidia-smi non risponde lo diciamo, non inventiamo zeri.
+async fn nvidia_stats() -> Result<serde_json::Value, String> {
+    let out = tokio::process::Command::new("nvidia-smi")
+        .args([
+            "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu",
+            "--format=csv,noheader,nounits",
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("nvidia-smi non eseguibile: {}", e))?;
+    if !out.status.success() {
+        return Err(format!(
+            "nvidia-smi uscito con {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().next().unwrap_or("").trim();
+    let parts: Vec<&str> = line.split(',').map(|p| p.trim()).collect();
+    if parts.len() < 4 {
+        return Err(format!("nvidia-smi output inatteso: '{}'", line));
+    }
+    let parse = |s: &str| s.parse::<f64>().map_err(|e| format!("valore '{}': {}", s, e));
+    Ok(serde_json::json!({
+        "status": "ok",
+        "utilization_pct": parse(parts[0])?,
+        "memory_used_mib": parse(parts[1])?,
+        "memory_total_mib": parse(parts[2])?,
+        "temperature_c": parse(parts[3])?,
+        "active_model": serde_json::Value::Null, // riempito dal chiamante
+    }))
+}
+
+async fn handle_gpu(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let mut body = match nvidia_stats().await {
+        Ok(v) => v,
+        Err(e) => serde_json::json!({ "status": "error", "error": e }),
+    };
+    if body.get("status").and_then(|s| s.as_str()) == Some("ok") {
+        let model = state.active_model.lock().await.clone();
+        body["active_model"] = serde_json::Value::String(model);
+    }
+    Json(body)
+}
+
 async fn handle_list_models(State(state): State<AppState>) -> Json<serde_json::Value> {
     let mut models = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&state.models_dir) {
@@ -158,12 +212,19 @@ async fn handle_list_models(State(state): State<AppState>) -> Json<serde_json::V
                 if let Some(ext) = path.extension() {
                     if ext == "gguf" || ext == "bin" || ext == "tq" {
                         let filename = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                        let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                        // std::fs::metadata segue i symlink: i modelli sono link a
+                        // /home/alforiva/models-ssd e a /mnt/disco*, e DirEntry::metadata
+                        // riportava la lunghezza del link (35B = "0 byte").
+                        let (size, is_symlink) = match std::fs::metadata(&path) {
+                            Ok(m) => (m.len(), path.is_symlink()),
+                            Err(_) => (0, path.is_symlink()),
+                        };
                         models.push(serde_json::json!({
                             "id": filename,
                             "name": filename,
                             "size_bytes": size,
-                            "path": path.to_string_lossy()
+                            "path": path.to_string_lossy(),
+                            "symlink": is_symlink
                         }));
                     }
                 }
@@ -184,6 +245,61 @@ async fn handle_switch_model(
     State(state): State<AppState>,
     Json(payload): Json<SwitchModelRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    do_switch(&state, payload).await.map(Json)
+}
+
+/// Carica un modello sul motore interno. Estratto dal handler HTTP perche'
+/// l'autoload all'avvio deve fare esattamente la stessa cosa, senza passare
+/// da una richiesta a se stesso.
+///
+/// Regola (imparata il 01/12/2026, provando a caricare LFM3 su un build che
+/// non conosce l'architettura `lfm3`): un modello nuovo si carica DOPO aver
+/// ucciso il precedente, quindi un fallimento lasciava il nodo freddo mentre
+/// `/health` continuava a dichiarare il vecchio modello. Qui: si azzera lo
+/// stato e, se possibile, si torna al modello che funzionava.
+async fn do_switch(
+    state: &AppState,
+    payload: SwitchModelRequest,
+) -> Result<serde_json::Value, (StatusCode, String)> {
+    let previous = state.active_model.lock().await.clone();
+    let requested = payload.model.trim().to_string();
+    match switch_once(state, payload).await {
+        Ok(v) => Ok(v),
+        Err(err) => {
+            *state.active_model.lock().await = "none".to_string();
+            if previous == "none" || previous == requested || !state.models_dir.join(&previous).exists() {
+                return Err(err);
+            }
+            info!("↩️  switch a '{}' fallito: provo a tornare a '{}'", requested, previous);
+            let rollback = SwitchModelRequest {
+                model: previous.clone(),
+                cache_k: None,
+                cache_v: None,
+                flash_attn: None,
+                context_size: None,
+                draft_model: None,
+                slots: None,
+            };
+            match switch_once(state, rollback).await {
+                Ok(_) => Err((err.0, format!(
+                    "{}. Rollback riuscito su '{}': il servizio resta attivo.", err.1, previous
+                ))),
+                Err((_, why2)) => {
+                    *state.active_model.lock().await = "none".to_string();
+                    Err((err.0, format!(
+                        "{}. Anche il rollback su '{}' e' fallito: {}. Nessun modello attivo.",
+                        err.1, previous, why2
+                    )))
+                }
+            }
+        }
+    }
+}
+
+async fn switch_once(
+    state: &AppState,
+    payload: SwitchModelRequest,
+) -> Result<serde_json::Value, (StatusCode, String)> {
     let model_name = payload.model.trim();
     if model_name.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "Nome modello non specificato".to_string()));
@@ -268,7 +384,7 @@ async fn handle_switch_model(
         final_k = "f16".to_string();
         final_v = "f16".to_string();
         attempt = spawn_and_wait(
-            &state, &mut proc_lock, &target_path, model_name, model_ctx,
+            state, &mut proc_lock, &target_path, model_name, model_ctx,
             &req_flash_attn, "f16", "f16", slots, payload.draft_model.as_deref(),
         ).await;
     }
@@ -279,7 +395,7 @@ async fn handle_switch_model(
             *active_lock = model_name.to_string();
             info!("✅ Server pronto per '{}' (KV: {}/{}{})", model_name, final_k, final_v,
                   if fallback_f16 { ", fallback f16" } else { "" });
-            Ok(Json(serde_json::json!({
+            Ok(serde_json::json!({
                 "status": "switched",
                 "model": model_name,
                 "path": target_path.to_string_lossy(),
@@ -289,7 +405,7 @@ async fn handle_switch_model(
                 "cache_type_v": final_v,
                 "flash_attn": req_flash_attn,
                 "fallback_f16": fallback_f16
-            })))
+            }))
         }
         Err(why) => {
             error!("❌ Avvio fallito per '{}': {}", model_name, why);
@@ -303,10 +419,14 @@ async fn handle_switch_model(
 
 async fn handle_proxy_chat(
     State(state): State<AppState>,
+    uri: axum::http::Uri,
     headers: HeaderMap,
     body: String,
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
-    let url = format!("http://127.0.0.1:{}/v1/chat/completions", state.internal_port);
+    // Il path si conserva: /v1/completions deve arrivare a /v1/completions,
+    // non essere riscritto su /v1/chat/completions (bug fino al 01/12/2026).
+    let path = upstream_path(uri.path());
+    let url = format!("http://127.0.0.1:{}{}", state.internal_port, path);
 
     let mut req = state.client.post(&url);
     for (k, v) in headers.iter() {
@@ -319,23 +439,110 @@ async fn handle_proxy_chat(
         .body(body)
         .send()
         .await
-        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("Errore inoltro a beellama: {}", e)))?;
+        .map_err(|e| {
+            warn!("⚠️  proxy {} -> {} fallito: {}", path, url, e);
+            if e.is_connect() {
+                // Caso reale (01/12/2026): switcher su, nessun modello caricato,
+                // il nexus riceveva un opaco "error sending request". Meglio dire
+                // cosa manca e come rimediare.
+                (StatusCode::SERVICE_UNAVAILABLE, format!(
+                    "Nessun modello in ascolto su 127.0.0.1:{}: carica un modello con POST /v1/switch_model ({})",
+                    state.internal_port, e
+                ))
+            } else {
+                (StatusCode::BAD_GATEWAY, format!("Errore inoltro a beellama: {}", e))
+            }
+        })?;
 
     let status = resp.status();
+    if !status.is_success() {
+        warn!("⚠️  proxy {} -> {}: upstream risponde {}", path, url, status);
+    }
+
+    // Il content-type e' quello dell'upstream: forzare text/event-stream su una
+    // risposta JSON faceva credere ai client che fosse uno stream SSE.
+    let upstream_ct = resp
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/json")
+        .to_string();
+    let is_sse = upstream_ct.contains("text/event-stream");
 
     // Pass-through in streaming: NON bufferizzare con bytes() che rompe lo SSE.
-    // Se il client chiede stream, inoltriamo lo stream bytes così com'è.
     let stream = resp.bytes_stream();
     let body = axum::body::Body::from_stream(stream);
-    let mut response = axum::response::Response::builder()
+    let mut builder = axum::response::Response::builder()
         .status(status)
-        .header("content-type", "text/event-stream")
-        .header("cache-control", "no-cache")
-        .header("x-accel-buffering", "no")
+        .header(axum::http::header::CONTENT_TYPE, upstream_ct);
+    if is_sse {
+        builder = builder
+            .header("cache-control", "no-cache")
+            .header("x-accel-buffering", "no");
+    }
+    let response = builder
         .body(body)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    response.headers_mut().insert("x-accel-buffering", "no".parse().unwrap());
     Ok(response)
+}
+
+/// Autoload all'avvio (BEELLAMA_DEFAULT_MODEL). Senza questo, ogni riavvio
+/// del servizio lascia il nodo freddo e il provider locale del nexus in 502
+/// (successo il 01/12/2026 alle 18:44: 35B caricato e poi perso).
+/// Carica solo se la VRAM libera basta, per rispettare la regola "una sola
+/// GPU, un servizio alla volta": se ComfyUI sta lavorando, non lo scalza.
+async fn maybe_autoload(state: AppState) {
+    let model = match std::env::var("BEELLAMA_DEFAULT_MODEL") {
+        Ok(m) if !m.trim().is_empty() => m.trim().to_string(),
+        _ => return,
+    };
+    let path = state.models_dir.join(&model);
+    if !path.exists() {
+        error!("❌ autoload: '{}' non esiste in {:?}", model, state.models_dir);
+        return;
+    }
+    let need_mib = std::fs::metadata(&path)
+        .map(|m| m.len() / 1024 / 1024)
+        .unwrap_or(0)
+        + 1024; // KV + contesto
+    match nvidia_stats().await {
+        Ok(gpu) => {
+            let used = gpu["memory_used_mib"].as_f64().unwrap_or(0.0);
+            let total = gpu["memory_total_mib"].as_f64().unwrap_or(0.0);
+            let free = total - used;
+            if total > 0.0 && free < need_mib as f64 {
+                info!(
+                    "⏭️  autoload saltato: '{}' chiede ~{} MiB, liberi {:.0} MiB (GPU occupata)",
+                    model, need_mib, free
+                );
+                return;
+            }
+        }
+        Err(e) => info!("⚠️  autoload: GPU non leggibile ({}), provo comunque", e),
+    }
+    info!("🔁 autoload: carico '{}'", model);
+    let payload = SwitchModelRequest {
+        model: model.clone(),
+        cache_k: None,
+        cache_v: None,
+        flash_attn: None,
+        context_size: None,
+        draft_model: None,
+        slots: None,
+    };
+    match do_switch(&state, payload).await {
+        Ok(v) => info!("✅ autoload riuscito: {}", v),
+        Err((code, msg)) => error!("❌ autoload fallito ({}): {}", code, msg),
+    }
+}
+
+/// Path upstream per il proxy. Separata dal handler per poterla testare:
+/// la rotta e' un contratto, non un dettaglio da verificare a mano.
+fn upstream_path(request_path: &str) -> &'static str {
+    match request_path {
+        "/v1/completions" => "/v1/completions",
+        _ => "/v1/chat/completions",
+    }
 }
 
 /// Context per modello. gemma-4-E4B supporta 64k; qwen2.5-coder 32k;
@@ -460,4 +667,32 @@ async fn spawn_and_wait(
     let _ = child.wait().await;
     Err(format!("timeout: porta {} non pronta in 40s; vedi {}",
                 state.internal_port, log_path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn il_proxy_conserva_la_rotta_completions() {
+        assert_eq!(upstream_path("/v1/completions"), "/v1/completions");
+    }
+
+    #[test]
+    fn il_proxy_manda_tutto_il_resto_su_chat() {
+        assert_eq!(upstream_path("/v1/chat/completions"), "/v1/chat/completions");
+        assert_eq!(upstream_path("/"), "/v1/chat/completions");
+    }
+
+    #[test]
+    fn context_per_modello() {
+        let d = 8192;
+        assert_eq!(context_for_model("gemma-4-12B-it-IQ3_XS.gguf", d), 65536);
+        assert_eq!(context_for_model("Qwen3.8-27B.gguf", d), 65536);
+        assert_eq!(context_for_model("qwen2.5-coder-7b.gguf", d), 32768);
+        assert_eq!(context_for_model("LFM2.5-2.6B-Q4_K_M.gguf", d), d);
+        // il 35B va al motore sovrano: il ctx dichiarato e' SILICEO_MAX_SEQ,
+        // ma questa funzione resta la base quando il motore non c'e'.
+        assert_eq!(context_for_model("Qwen3.5-35B-A3B-Q4_K_M.gguf", d), d);
+    }
 }

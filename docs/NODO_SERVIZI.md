@@ -2,7 +2,26 @@
 
 **Data**: 3 novembre 2026 · **Stato**: mappatura, non ancora implementato
 
-## 1. Fotografia reale
+## 0. Stato al 01/12/2026 (verificato, non dedotto)
+
+- **`8080` switcher**: online, `active_model=Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf`.
+  Il modello si carica **all'avvio** (`BEELLAMA_DEFAULT_MODEL`), ma solo se la VRAM libera
+  basta: se ComfyUI sta lavorando, l'autoload si salta e lo scrive nel journal.
+- **`8086` engine**: acceso, `127.0.0.1` del nodo (non esposto in Tailscale). 2909 MiB usati su 8192.
+- **`/gpu`**: ora implementato (prima era 404 e il Nexus lo interrogava ogni 2 s).
+  Restituisce `utilization_pct`, `memory_used_mib`, `memory_total_mib`, `temperature_c`.
+- **`/v1/models`**: `size_bytes` segue i symlink. Prima il 35B risultava **0 GB**
+  (leggeva i 58 byte del link): il campo mentiva a chi si fidava.
+- **Proxy**: conserva la rotta (`/v1/completions` non viene più riscritta su chat) e il
+  `content-type` dell'upstream; se non c'è nessun modello in ascolto risponde **503** dicendo
+  quale porta è vuota e come caricarne uno, invece di un opaco 502.
+- **Switch fallito**: `/health` non dichiara più il vecchio modello. Si tenta il **rollback**
+  al modello precedente: il 01/12 il caricamento di `LFM3-1.7B` è fallito (`unknown model
+  architecture: 'lfm3'`: il build del nodo non lo conosce) e il servizio è rimasto in piedi.
+- **Nexus**: il provider `beellama-tailscale-2070` ha risposto per la prima volta
+  (prima: 0 successi, 6 fallimenti). Verificato end-to-end il 01/12.
+
+## 1. Fotografia reale (3 novembre 2026 — storica)
 
 Nodo: `100.98.20.76` · RTX 2070 **8 GB** · RAM 12,4 GB · Ubuntu · Tailscale.
 

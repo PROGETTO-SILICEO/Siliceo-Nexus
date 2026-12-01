@@ -1,0 +1,29 @@
+# Switcher locale con il MOTORE SOVRANO come engine (35B MoE su 8 GB).
+# Ascolta su :8080 (la porta che il nexus conosce). Dal 26/10: lo switcher di nova e fermo e disabilitato, la voce (CPU) convive con il modello (GPU).
+# 08/11/2026: REGOLA GPU (Alfonso 19/10) — una sola GPU, un servizio alla volta.
+#   Il motore parte dal wrapper gpu-exclusive.sh: ferma ComfyUI prima di caricare
+#   il 35B. L1 2900 slot: il massimo stabile a GPU libera (3000 va in OOM).
+[Unit]
+Description=Switcher locale (Siliceo-Nexus) con motore sovrano come engine
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/alforiva
+Environment=BEELLAMA_MODELS_DIR=/home/alforiva/inference/models
+Environment=BEELLAMA_BIN=/home/alforiva/inference/beellama_src/build/bin/llama-server
+Environment=BEELLAMA_PORT=8086
+Environment=BEELLAMA_CONTEXT=8192
+Environment=BEELLAMA_DEFAULT_MODEL=Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf
+Environment=LISTEN_ADDR=100.98.20.76:8080
+Environment=SILICEO_ENGINE_BIN=/home/alforiva/siliceo-infer-core/scripts/gpu-exclusive.sh
+Environment=SILICEO_ENGINE_MATCH=35B-A3B
+Environment=SILICEO_L1_SLOTS=2900
+Environment=SILICEO_MAX_SEQ=4096
+ExecStart=/home/alforiva/bin/beellama-switcher
+Restart=always
+RestartSec=5
+
+
+[Install]
+WantedBy=default.target
