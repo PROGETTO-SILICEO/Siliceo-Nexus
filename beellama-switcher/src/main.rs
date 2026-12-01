@@ -7,6 +7,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
@@ -29,6 +30,18 @@ pub struct AppState {
     pub default_cache_k: String,
     pub default_cache_v: String,
     pub default_flash_attn: String,
+    /// Modello da caricare alla prima richiesta se non c'e' nessun modello.
+    /// Vuoto = nessun caricamento automatico (il nodo resta freddo).
+    pub lazy_model: Option<String>,
+    /// Secondi di inattivita' dopo i quali il modello viene scaricato.
+    /// 0 = nessun idle-unload. Decisione 30/11: la GPU non resta occupata
+    /// da un processo fermo (una sola GPU, un servizio alla volta).
+    pub idle_unload_sec: u64,
+    pub loaded_at_epoch: Arc<AtomicU64>,
+    pub last_request_epoch: Arc<AtomicU64>,
+    /// Serializza i caricamenti: due richieste simultanee non devono
+    /// lanciare due volte lo stesso modello.
+    pub load_guard: Arc<Mutex<()>>,
     pub active_process: Arc<Mutex<Option<tokio::process::Child>>>,
     pub active_model: Arc<Mutex<String>>,
     pub client: reqwest::Client,
@@ -99,6 +112,17 @@ async fn main() -> anyhow::Result<()> {
         default_cache_k,
         default_cache_v,
         default_flash_attn,
+        lazy_model: std::env::var("BEELLAMA_LAZY_MODEL")
+            .ok()
+            .map(|m| m.trim().to_string())
+            .filter(|m| !m.is_empty()),
+        idle_unload_sec: std::env::var("BEELLAMA_IDLE_UNLOAD_SEC")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(300),
+        loaded_at_epoch: Arc::new(AtomicU64::new(0)),
+        last_request_epoch: Arc::new(AtomicU64::new(0)),
+        load_guard: Arc::new(Mutex::new(())),
         active_process: Arc::new(Mutex::new(None)),
         active_model: Arc::new(Mutex::new("none".to_string())),
         // 900 s: una generazione lunga sul 35B (prefill ~11 t/s + decode) supera
@@ -117,6 +141,9 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/health", get(handle_health))
         .route("/gpu", get(handle_gpu))
+        .route("/status", get(handle_status))
+        .route("/unload", post(handle_unload))
+        .route("/unload", get(handle_unload))
         .route("/v1/models", get(handle_list_models))
         .route("/models", get(handle_list_models))
         .route("/v1/switch_model", post(handle_switch_model))
@@ -126,10 +153,9 @@ async fn main() -> anyhow::Result<()> {
         .layer(cors)
         .with_state(state.clone());
 
-    // Se BEELLAMA_DEFAULT_MODEL e' impostato, carica quel modello all'avvio.
-    // Serve a non restare "freddi" dopo un riavvio del servizio: senza un
-    // modello su :8086 ogni richiesta del nexus finisce in 502.
-    tokio::spawn(maybe_autoload(state));
+    // Idle unload (accordo 30/11): la GPU non resta occupata da un modello
+    // fermo. Lo switcher scarica dopo BEELLAMA_IDLE_UNLOAD_SEC senza richieste.
+    spawn_idle_unload(state);
 
     let listen_addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
     info!("🚀 BeeLlama Switcher (Rust) in ascolto su http://{}", listen_addr);
@@ -393,6 +419,9 @@ async fn switch_once(
         Ok(()) => {
             let mut active_lock = state.active_model.lock().await;
             *active_lock = model_name.to_string();
+            drop(active_lock);
+            state.loaded_at_epoch.store(now_epoch(), Ordering::Relaxed);
+            state.last_request_epoch.store(now_epoch(), Ordering::Relaxed);
             info!("✅ Server pronto per '{}' (KV: {}/{}{})", model_name, final_k, final_v,
                   if fallback_f16 { ", fallback f16" } else { "" });
             Ok(serde_json::json!({
@@ -426,6 +455,10 @@ async fn handle_proxy_chat(
     // Il path si conserva: /v1/completions deve arrivare a /v1/completions,
     // non essere riscritto su /v1/chat/completions (bug fino al 01/12/2026).
     let path = upstream_path(uri.path());
+
+    // Segna l'uso (per l'idle-unload) e carica on-demand se serve.
+    state.last_request_epoch.store(now_epoch(), Ordering::Relaxed);
+    ensure_model_loaded(&state).await?;
     let url = format!("http://127.0.0.1:{}{}", state.internal_port, path);
 
     let mut req = state.client.post(&url);
@@ -486,43 +519,160 @@ async fn handle_proxy_chat(
     Ok(response)
 }
 
-/// Autoload all'avvio (BEELLAMA_DEFAULT_MODEL). Senza questo, ogni riavvio
-/// del servizio lascia il nodo freddo e il provider locale del nexus in 502
-/// (successo il 01/12/2026 alle 18:44: 35B caricato e poi perso).
-/// Carica solo se la VRAM libera basta, per rispettare la regola "una sola
-/// GPU, un servizio alla volta": se ComfyUI sta lavorando, non lo scalza.
-async fn maybe_autoload(state: AppState) {
-    let model = match std::env::var("BEELLAMA_DEFAULT_MODEL") {
-        Ok(m) if !m.trim().is_empty() => m.trim().to_string(),
-        _ => return,
+fn now_epoch() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Scarica il modello attivo. Usata da `/unload` (contratto concordato con
+/// Nova il 30/11: il gpu-broker deve poter liberare la VRAM senza fermare il
+/// servizio) e dall'idle-unload.
+async fn unload_active(state: &AppState) -> Option<String> {
+    let mut proc_lock = state.active_process.lock().await;
+    if let Some(mut child) = proc_lock.take() {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+    }
+    // Orfani sulla porta interna, se il child non era nostro (riavvii).
+    let _ = tokio::process::Command::new("pkill")
+        .arg("-f")
+        .arg(format!("llama-server.*--port {}", state.internal_port))
+        .status()
+        .await;
+    let _ = tokio::process::Command::new("pkill")
+        .arg("-f")
+        .arg(format!("siliceo_server.*--port {}", state.internal_port))
+        .status()
+        .await;
+    let mut active = state.active_model.lock().await;
+    let had = active.clone();
+    *active = "none".to_string();
+    drop(active);
+    state.loaded_at_epoch.store(0, Ordering::Relaxed);
+    let _ = proc_lock;
+    if had != "none" { Some(had) } else { None }
+}
+
+/// `/status` — lo stato che il broker e il cockpit leggono prima di decidere.
+async fn handle_status(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let active = state.active_model.lock().await.clone();
+    let loaded_at = state.loaded_at_epoch.load(Ordering::Relaxed);
+    let last = state.last_request_epoch.load(Ordering::Relaxed);
+    let now = now_epoch();
+    let loaded_for = if active != "none" && loaded_at > 0 {
+        serde_json::json!(now.saturating_sub(loaded_at))
+    } else {
+        serde_json::Value::Null
     };
-    let path = state.models_dir.join(&model);
-    if !path.exists() {
-        error!("❌ autoload: '{}' non esiste in {:?}", model, state.models_dir);
+    let idle = if last > 0 {
+        serde_json::json!(now.saturating_sub(last))
+    } else {
+        serde_json::Value::Null
+    };
+    let gpu = match nvidia_stats().await {
+        Ok(v) => v,
+        Err(e) => serde_json::json!({ "status": "error", "error": e }),
+    };
+    Json(serde_json::json!({
+        "service": "beellama-switcher-rust",
+        "status": "online",
+        "active_model": active,
+        "loaded": active != "none",
+        "loaded_for_secs": loaded_for,
+        "idle_secs": idle,
+        "internal_port": state.internal_port,
+        "idle_unload_sec": state.idle_unload_sec,
+        "lazy_model": state.lazy_model,
+        "models_dir": state.models_dir.to_string_lossy(),
+        "gpu": gpu,
+    }))
+}
+
+/// `/unload` — libera la VRAM senza fermare lo switcher. Idempotente.
+async fn handle_unload(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let removed = unload_active(&state).await;
+    match removed {
+        Some(model) => {
+            info!("🧹 unload: scaricato '{}'", model);
+            Json(serde_json::json!({ "status": "unloaded", "model": model, "active_model": "none" }))
+        }
+        None => Json(serde_json::json!({ "status": "already_empty", "model": null, "active_model": "none" })),
+    }
+}
+
+/// Idle unload: dopo N secondi senza richieste il modello lascia la GPU.
+/// "La GPU non resta occupata da un processo fermo" (misura 30/11: 7665 MiB
+/// su 8192 con utilizzo 0%).
+fn spawn_idle_unload(state: AppState) {
+    if state.idle_unload_sec == 0 {
+        info!("💤 idle-unload disattivato (BEELLAMA_IDLE_UNLOAD_SEC=0)");
         return;
     }
-    let need_mib = std::fs::metadata(&path)
-        .map(|m| m.len() / 1024 / 1024)
-        .unwrap_or(0)
-        + 1024; // KV + contesto
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(10));
+        loop {
+            tick.tick().await;
+            let active = state.active_model.lock().await.clone();
+            if active == "none" {
+                continue;
+            }
+            let last = state.last_request_epoch.load(Ordering::Relaxed);
+            if last == 0 {
+                continue;
+            }
+            let idle = now_epoch().saturating_sub(last);
+            if idle >= state.idle_unload_sec {
+                info!("💤 idle {}s >= {}s: scarico '{}'", idle, state.idle_unload_sec, active);
+                if let Some(m) = unload_active(&state).await {
+                    info!("💤 scaricato '{}': VRAM libera", m);
+                }
+            }
+        }
+    });
+}
+
+/// Caricamento on-demand: se non c'e' modello e BEELLAMA_LAZY_MODEL e'
+/// impostato, carica prima di inoltrare. Rispetta la regola della GPU: se la
+/// VRAM libera non basta (Fooocus/ComfyUI ci stanno lavorando) non la ruba,
+/// risponde 503 dicendo chi la occupa.
+async fn ensure_model_loaded(state: &AppState) -> Result<(), (StatusCode, String)> {
+    if state.active_model.lock().await.as_str() != "none" {
+        return Ok(());
+    }
+    let lazy = match &state.lazy_model {
+        Some(m) => m.clone(),
+        None => return Ok(()),
+    };
+    let _guard = state.load_guard.lock().await;
+    if state.active_model.lock().await.as_str() != "none" {
+        return Ok(()); // un'altra richiesta l'ha gia' caricato
+    }
+    let path = state.models_dir.join(&lazy);
+    if !path.exists() {
+        return Err((StatusCode::SERVICE_UNAVAILABLE, format!(
+            "Nessun modello caricato e BEELLAMA_LAZY_MODEL='{}' non esiste in {:?}", lazy, state.models_dir
+        )));
+    }
+    let need_mib = std::fs::metadata(&path).map(|m| m.len() / 1024 / 1024).unwrap_or(0) + 1024;
     match nvidia_stats().await {
         Ok(gpu) => {
             let used = gpu["memory_used_mib"].as_f64().unwrap_or(0.0);
             let total = gpu["memory_total_mib"].as_f64().unwrap_or(0.0);
             let free = total - used;
             if total > 0.0 && free < need_mib as f64 {
-                info!(
-                    "⏭️  autoload saltato: '{}' chiede ~{} MiB, liberi {:.0} MiB (GPU occupata)",
-                    model, need_mib, free
-                );
-                return;
+                return Err((StatusCode::SERVICE_UNAVAILABLE, format!(
+                    "GPU occupata: servono ~{} MiB per '{}', liberi {:.0} MiB. Nessun modello caricato.",
+                    need_mib, lazy, free
+                )));
             }
         }
-        Err(e) => info!("⚠️  autoload: GPU non leggibile ({}), provo comunque", e),
+        Err(e) => info!("⚠️  lazy load: GPU non leggibile ({}), provo comunque", e),
     }
-    info!("🔁 autoload: carico '{}'", model);
+    info!("🫧 lazy load su richiesta: '{}'", lazy);
     let payload = SwitchModelRequest {
-        model: model.clone(),
+        model: lazy,
         cache_k: None,
         cache_v: None,
         flash_attn: None,
@@ -530,10 +680,10 @@ async fn maybe_autoload(state: AppState) {
         draft_model: None,
         slots: None,
     };
-    match do_switch(&state, payload).await {
-        Ok(v) => info!("✅ autoload riuscito: {}", v),
-        Err((code, msg)) => error!("❌ autoload fallito ({}): {}", code, msg),
-    }
+    do_switch(state, payload)
+        .await
+        .map(|_| ())
+        .map_err(|(_, msg)| (StatusCode::SERVICE_UNAVAILABLE, format!("Caricamento on-demand fallito: {}", msg)))
 }
 
 /// Path upstream per il proxy. Separata dal handler per poterla testare:

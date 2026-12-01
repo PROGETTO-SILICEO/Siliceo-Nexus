@@ -11,7 +11,8 @@ Copia di riferimento di questo file, per non doverla ricostruire a memoria.
 | `BEELLAMA_PORT` | `8086` | engine interno, solo 127.0.0.1 del nodo |
 | `SILICEO_ENGINE_MATCH` | `35B-A3B` | sopra questa soglia si usa il motore sovrano |
 | `SILICEO_MAX_SEQ` | `4096` | è il limite **vero** dell'engine: il ctx dichiarato lo segue |
-| `BEELLAMA_DEFAULT_MODEL` | `Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf` | autoload all'avvio, solo se la VRAM libera basta |
+| `BEELLAMA_LAZY_MODEL` | `Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf` | caricamento **on-demand** alla prima richiesta, non all'avvio |
+| `BEELLAMA_IDLE_UNLOAD_SEC` | `300` | dopo 5 min senza richieste il modello lascia la GPU (`0` = disattivo) |
 
 ## Aggiornare il binario
 

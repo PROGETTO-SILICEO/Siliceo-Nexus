@@ -4,9 +4,15 @@
 
 ## 0. Stato al 01/12/2026 (verificato, non dedotto)
 
-- **`8080` switcher**: online, `active_model=Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf`.
-  Il modello si carica **all'avvio** (`BEELLAMA_DEFAULT_MODEL`), ma solo se la VRAM libera
-  basta: se ComfyUI sta lavorando, l'autoload si salta e lo scrive nel journal.
+- **`8080` switcher**: online, **freddo** (`active_model=none`, GPU a 6 MiB).
+  Il modello si carica **on-demand** (`BEELLAMA_LAZY_MODEL`) alla prima richiesta e si
+  scarica dopo 300 s di inattività (`BEELLAMA_IDLE_UNLOAD_SEC`): la GPU non resta occupata
+  da un processo fermo (regola 19/10, misura 30/11). Se la VRAM libera non basta — Fooocus
+  o ComfyUI ci stanno lavorando — il caricamento non avviene e la risposta è un **503** che
+  dice quanta VRAM serve e quanta è libera.
+- **`/status`** e **`/unload`**: implementati (contratto concordato con Nova il 30/11).
+  `/unload` libera la VRAM **senza fermare il servizio**; il gpu-broker può chiamarlo invece
+  di fermare tutto lo switcher.
 - **`8086` engine**: acceso, `127.0.0.1` del nodo (non esposto in Tailscale). 2909 MiB usati su 8192.
 - **`/gpu`**: ora implementato (prima era 404 e il Nexus lo interrogava ogni 2 s).
   Restituisce `utilization_pct`, `memory_used_mib`, `memory_total_mib`, `temperature_c`.
