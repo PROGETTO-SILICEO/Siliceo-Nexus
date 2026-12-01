@@ -19,8 +19,8 @@
     "rpm_limit": 30,
     "tpm_limit": 60000,
     "signup_url": "https://aihorde.net",
-    "free_tier_info": "⚠️ NON STANDARD / ASINCRONO: Rete distribuita di GPU donate da volontari. Non supporta /chat/completions sincrono; richiede polling e valuta 'Kudos' (senza Kudos le richieste attendono in coda minuti o vanno in timeout).",
-    "category": "⚠️ Asincrono Volontari (Non-OpenAI)"
+    "free_tier_info": "\u26a0\ufe0f NON STANDARD / ASINCRONO: Rete distribuita di GPU donate da volontari. Non supporta /chat/completions sincrono; richiede polling e valuta 'Kudos' (senza Kudos le richieste attendono in coda minuti o vanno in timeout).",
+    "category": "\u26a0\ufe0f Asincrono Volontari (Non-OpenAI)"
   },
   {
     "id": "together",
@@ -571,7 +571,9 @@
     "tpm_limit": 60000,
     "signup_url": "https://cloud.cerebras.ai/",
     "free_tier_info": "Wafer-Scale Engine da oltre 2000 token/sec. Tier free iniziale con $5 di crediti all iscrizione per Llama 3.3 e gpt-oss.",
-    "category": "\u26a1 LPUs & Ultra-Fast Inference"
+    "category": "\u26a1 LPUs & Ultra-Fast Inference",
+    "free_verified": false,
+    "free_note": "Nessun tier free permanente: solo credito di prova (~5 USD, 30 giorni, carta richiesta). Verificato 01/12/2026: fonti + Alfonso."
   },
   {
     "id": "chatanywhere",
@@ -643,8 +645,8 @@
     "rpm_limit": 30,
     "tpm_limit": 60000,
     "signup_url": "https://www.coze.com/",
-    "free_tier_info": "⚠️ NON STANDARD: Coze offre 200 chiamate/giorno, ma NON supporta /v1/chat/completions. Richiede di creare un Bot su coze.com, pubblicarlo come API e usare il suo 'bot_id' numerico invece del nome modello.",
-    "category": "⚠️ Bot Builder (Non-OpenAI)"
+    "free_tier_info": "\u26a0\ufe0f NON STANDARD: Coze offre 200 chiamate/giorno, ma NON supporta /v1/chat/completions. Richiede di creare un Bot su coze.com, pubblicarlo come API e usare il suo 'bot_id' numerico invece del nome modello.",
+    "category": "\u26a0\ufe0f Bot Builder (Non-OpenAI)"
   },
   {
     "id": "dahl",
@@ -1807,7 +1809,9 @@
     "tpm_limit": 60000,
     "signup_url": "https://build.nvidia.com/",
     "free_tier_info": "NVIDIA NIM Developer: 1.000 crediti gratuiti. Nota architetturale: i container serverless scalano a zero quando inattivi (cold start 7-15s o 500 al primo avvio, poi 145ms quando caldi). Modello testato e attivo: meta/llama-3.2-11b-vision-instruct.",
-    "category": "🟢 NVIDIA Enterprise NIM"
+    "category": "\ud83d\udfe2 NVIDIA Enterprise NIM",
+    "free_verified": true,
+    "free_note": "Gratis nell'uso reale di Alfonso (verificato 01/12/2026): nessun pagamento, pur con problemi di rate limit e affidabilita. La documentazione parla di ~1.000 crediti una tantum, ma non rispecchia l'uso."
   },
   {
     "id": "ofoxai",
