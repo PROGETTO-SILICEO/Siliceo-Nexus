@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1090" viewBox="0 0 1640 1090">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5560"/></marker></defs>
+<rect width="1640" height="1090" fill="#fbfaf7"/>
+<text x="40" y="40" font-family="DejaVu Sans, sans-serif" font-size="24" font-weight="bold" fill="#1d2328" text-anchor="start">Siliceo — come funziona l'inferenza adesso</text>
+<text x="40" y="64" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="normal" fill="#5b6770" text-anchor="start">Misurato il 01/12/2026, 22:30 · nodo 100.98.20.76 · Nexus 127.0.0.1:8082 · nessun valore dedotto</text>
+<text x="40" y="100" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#5b6770" text-anchor="start">CLIENTI</text>
+<rect x="40" y="112" width="250" height="54" rx="8" fill="#e8eef7" stroke="#5b7fa6" stroke-width="1.6"/>
+<text x="52" y="134" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Claude Code / Silvestro</text>
+<text x="52" y="152" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">wrapper → token 600</text>
+<line x1="165.0" y1="166" x2="212.5" y2="196" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="306" y="112" width="210" height="54" rx="8" fill="#e8eef7" stroke="#5b7fa6" stroke-width="1.6"/>
+<text x="318" y="134" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Nova kernel</text>
+<text x="318" y="152" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">cervelletto</text>
+<line x1="411.0" y1="166" x2="433.9" y2="196" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="532" y="112" width="250" height="54" rx="8" fill="#e8eef7" stroke="#5b7fa6" stroke-width="1.6"/>
+<text x="544" y="134" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Cockpit centro-controllo</text>
+<text x="544" y="152" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">carica / scarica modelli</text>
+<line x1="657.0" y1="166" x2="655.3" y2="196" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="798" y="112" width="200" height="54" rx="8" fill="#e8eef7" stroke="#5b7fa6" stroke-width="1.6"/>
+<text x="810" y="134" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">LectureLens</text>
+<text x="810" y="152" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">batch, coda notturna</text>
+<line x1="898.0" y1="166" x2="872.2" y2="196" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="1014" y="112" width="240" height="54" rx="8" fill="#e8eef7" stroke="#5b7fa6" stroke-width="1.6"/>
+<text x="1026" y="134" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Telegram · script · Sempre</text>
+<text x="1026" y="152" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">chiamate dirette</text>
+<line x1="1134.0" y1="166" x2="1084.6" y2="196" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="40" y="196" width="1214" height="108" rx="12" fill="#1f3b57" stroke="#1f3b57" stroke-width="0"/>
+<text x="60" y="224" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="start">Siliceo-Nexus  :8082 — unico gateway (P1)</text>
+<text x="60" y="248" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="normal" fill="#d8e4ef" text-anchor="start">auth Bearer (NEXUS_API_TOKEN) · /v1/chat/completions · /v1/messages · /v1/models · /v1/messages/count_tokens</text>
+<text x="60" y="268" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="normal" fill="#d8e4ef" text-anchor="start">classificatore intento (&lt;1 ms) · pin del modello in testa alla cascata · fallback con cooldown · tools OpenAI ↔ Anthropic</text>
+<text x="60" y="288" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="normal" fill="#d8e4ef" text-anchor="start">PII reversibile (CF/PIVA/IBAN/email/telefono/CAP) · streaming SSE con righe parziali · stima token</text>
+<rect x="1270" y="196" width="330" height="108" rx="10" fill="#ffffff" stroke="#1f3b57" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="1288" y="222" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Perché un gateway solo</text>
+<text x="1288" y="244" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#5b6770" text-anchor="start">Nessun client parla ai provider:</text>
+<text x="1288" y="262" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#5b6770" text-anchor="start">un solo punto per chiavi, quote,</text>
+<text x="1288" y="280" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#5b6770" text-anchor="start">PII e fallback. Il locale è P8:</text>
+<text x="1288" y="298" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#5b6770" text-anchor="start">prima i free, poi la GPU di casa.</text>
+<rect x="40" y="340" width="620" height="452" rx="12" fill="#eef6ee" stroke="#5a8f5a" stroke-width="1.6"/>
+<text x="60" y="368" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="bold" fill="#1d2328" text-anchor="start">CLOUD — 12 provider free + la CPU di casa</text>
+<text x="60" y="388" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">in ordine di priorità; il primo che risponde vince. Totale abilitati: 14 con nodo e CPU.</text>
+<text x="60" y="414" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P0</text>
+<text x="86" y="414" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">gemini-free-tier</text>
+<text x="86" y="428" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">gemini-3.5-flash-lite</text>
+<text x="60" y="454" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P1</text>
+<text x="86" y="454" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">fireworks-inception</text>
+<text x="86" y="468" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">mercury-3</text>
+<text x="60" y="494" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="86" y="494" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">agnes-ai-singapore</text>
+<text x="86" y="508" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">agnes-2.5-flash</text>
+<text x="60" y="534" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="86" y="534" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">mistral-ai-cloud</text>
+<text x="86" y="548" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">mistral-code-latest</text>
+<text x="60" y="574" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="86" y="574" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">opencode</text>
+<text x="86" y="588" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">mimo-v2.6-flash-free</text>
+<text x="60" y="614" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="86" y="614" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">uncloseai</text>
+<text x="86" y="628" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">Hermes-3-Llama-3.1-8B</text>
+<text x="360" y="414" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="386" y="414" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">openrouter-free-pool</text>
+<text x="386" y="428" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">ling-3.2-flash:free</text>
+<text x="360" y="454" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P2</text>
+<text x="386" y="454" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">nvidia-nim-cloud</text>
+<text x="386" y="468" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">mistral-large-4-1t-a52b</text>
+<text x="360" y="494" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P3</text>
+<text x="386" y="494" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">groq</text>
+<text x="386" y="508" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">qwen/qwen3.8-27b</text>
+<text x="360" y="534" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P3</text>
+<text x="386" y="534" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">openrouter</text>
+<text x="386" y="548" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">ling-3.2-flash:free</text>
+<text x="360" y="574" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P3</text>
+<text x="386" y="574" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">gemini</text>
+<text x="386" y="588" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">gemini-3.5-flash-lite</text>
+<text x="360" y="614" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">P4</text>
+<text x="386" y="614" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">groq-free-pool</text>
+<text x="386" y="628" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">qwen/qwen3.8-27b</text>
+<text x="60" y="672" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#7a5ba6" text-anchor="start">P6</text>
+<text x="86" y="672" font-family="DejaVu Sans, sans-serif" font-size="11.5" font-weight="bold" fill="#1d2328" text-anchor="start">ollama-local-cpu  (CPU)</text>
+<text x="86" y="686" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">deepseek-r1:1.5b — CPU del centro, :11434 (non la GPU del nodo)</text>
+<text x="60" y="716" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">Tutti a costo zero (free tier), quote variabili.</text>
+<text x="60" y="734" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">Un provider in errore va in cooldown e la cascata prosegue.</text>
+<text x="60" y="764" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5a8f5a" text-anchor="start">Il 14° provider abilitato è il nodo 2070 (P8), qui a destra.</text>
+<rect x="700" y="340" width="900" height="650" rx="12" fill="#f7efe4" stroke="#a67c52" stroke-width="1.6"/>
+<text x="720" y="368" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="bold" fill="#1d2328" text-anchor="start">NODO 2070 — 100.98.20.76 · RTX 2070 8 GB</text>
+<text x="720" y="388" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">regola 19/10: una sola GPU, un servizio alla volta</text>
+<line x1="1254" y1="304" x2="1254" y2="340" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="1290" y="326" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="middle">P8 · locale</text>
+<rect x="720" y="404" width="860" height="104" rx="10" fill="#ffffff" stroke="#b08a2e" stroke-width="1.6"/>
+<text x="736" y="428" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="bold" fill="#1d2328" text-anchor="start">beellama-switcher  :8080</text>
+<text x="736" y="448" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="normal" fill="#1d2328" text-anchor="start">carica on-demand alla prima richiesta (~4 s) · idle unload 300 s · /unload · /status · /gpu · rollback</text>
+<text x="736" y="466" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="normal" fill="#1d2328" text-anchor="start">16 modelli GGUF in ~/inference/models · reasoning off per i modelli SingleTurn · symlink risolti (taglie vere)</text>
+<text x="736" y="486" font-family="DejaVu Sans, sans-serif" font-size="10.2" font-weight="normal" fill="#5b6770" text-anchor="start">/v1/chat/completions · /v1/completions · /v1/switch_model · /health</text>
+<rect x="720" y="534" width="410" height="128" rx="10" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.6"/>
+<text x="736" y="558" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">llama-server  :8086</text>
+<text x="736" y="576" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">build 10102 (85e22ea0b)</text>
+<text x="736" y="596" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">4B SingleTurn (prod) · 9B · 9B Heretic</text>
+<text x="736" y="612" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">LFM2.5 2.6B · Spark 4B · gemma 12B/26B</text>
+<text x="736" y="628" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">faro/lfm/mini-faro · 0.5B · ctx 8192</text>
+<text x="736" y="648" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">KV turbo4/turbo3_tcq → f16 in fallback</text>
+<rect x="1150" y="534" width="430" height="128" rx="10" fill="#fde8d6" stroke="#c2762e" stroke-width="1.6"/>
+<text x="1166" y="558" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Motore sovrano (solo 35B-A3B)</text>
+<text x="1166" y="576" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">siliceo-infer-core via gpu-exclusive.sh</text>
+<text x="1166" y="596" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">22,29 GB di pesi, esperti streammati</text>
+<text x="1166" y="612" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">L1 2900 slot · max-seq 4096</text>
+<text x="1166" y="632" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">misurato: carica in ~3,85 s, ~8,3 t/s sostenuti</text>
+<line x1="900" y1="508" x2="900" y2="534" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<line x1="1200" y1="508" x2="1240" y2="534" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="720" y="690" width="410" height="110" rx="10" fill="#efe6f7" stroke="#7a5ba6" stroke-width="1.6"/>
+<text x="736" y="714" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">gpu-broker  (flock)</text>
+<text x="736" y="734" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">un solo job per volta: chi arriva dopo</text>
+<text x="736" y="750" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">viene rifiutato, non preempta.</text>
+<text x="736" y="770" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">può fermare/ripristinare lo switcher</text>
+<text x="736" y="786" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">oppure usare /unload (ora disponibile)</text>
+<rect x="1150" y="690" width="430" height="110" rx="10" fill="#e6f3f5" stroke="#3f8a97" stroke-width="1.6"/>
+<text x="1166" y="714" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Generazione immagini/video</text>
+<text x="1166" y="734" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">Fooocus Studio :7865 — attivo</text>
+<text x="1166" y="750" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">ComfyUI :8188 — fermo</text>
+<text x="1166" y="768" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">gpu_monitor :8282 · homelab-agent :8283</text>
+<text x="1166" y="786" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">stessa GPU: si alternano, non convivono</text>
+<line x1="910" y1="800" x2="910" y2="836" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="980" y="822" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="middle">libera la VRAM</text>
+<line x1="1330" y1="800" x2="1330" y2="836" stroke="#4a5560" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="1400" y="822" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="middle">occupa la VRAM</text>
+<rect x="720" y="836" width="860" height="62" rx="10" fill="#ffffff" stroke="#a67c52" stroke-width="1.6"/>
+<text x="736" y="860" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#1d2328" text-anchor="start">RTX 2070 · 8.192 MiB</text>
+<text x="736" y="880" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">adesso: 6 MiB usati — switcher freddo, GPU libera per il compito primario del momento</text>
+<rect x="1090" y="850" width="470" height="12" rx="6" fill="#e3e6e8" stroke="#c9ced2"/>
+<rect x="1090" y="850" width="4" height="12" rx="2" fill="#5a8f5a"/>
+<text x="720" y="926" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#a33" text-anchor="start">Modelli non caricabili da questo build: LFM3 (arch. lfm3) e Spark (spark2_5) — servono llama-upstream. Lo switcher fa rollback.</text>
+<rect x="40" y="816" width="620" height="228" rx="12" fill="#f1f1ef" stroke="#9aa0a6" stroke-width="1.6"/>
+<text x="60" y="844" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="bold" fill="#1d2328" text-anchor="start">REGOLE CHE TENGONO IN PIEDI IL DISEGNO</text>
+<text x="60" y="868" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5b6770" text-anchor="start">19/10</text>
+<text x="112" y="868" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Una sola GPU, al compito primario del momento.</text>
+<text x="112" y="890" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Fermare i servizi collaterali è legittimo; si ripristina.</text>
+<text x="60" y="912" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5b6770" text-anchor="start">30/11</text>
+<text x="112" y="912" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Il motore non resta residente per abitudine.</text>
+<text x="112" y="934" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Misura: 7.665/8.192 MiB occupati con utilizzo 0%.</text>
+<text x="60" y="956" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5b6770" text-anchor="start">01/12</text>
+<text x="112" y="956" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Lazy load + idle unload 300 s + /unload.</text>
+<text x="112" y="978" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Un modello carica in ~4 s; scaricato lascia 8 GB liberi.</text>
+<text x="112" y="1000" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">Uno switch fallito fa rollback, non spegne il servizio.</text>
+<text x="60" y="1022" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5b6770" text-anchor="start">01/12</text>
+<text x="112" y="1022" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="normal" fill="#1d2328" text-anchor="start">P1: ogni richiesta passa dal Nexus, mai diretta.</text>
+<text x="40" y="1072" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">Fonte: misura diretta su nodo e Nexus il 01/12/2026, 22:30. Dettaglio in docs/NODO_SERVIZI.md e nel ledger di progetto.</text>
+</svg>

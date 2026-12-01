@@ -695,6 +695,20 @@ fn upstream_path(request_path: &str) -> &'static str {
     }
 }
 
+/// Modelli a cui spegnere il "pensiero" all'avvio dell'engine.
+/// Il 4B SingleTurn spende ~400 token di reasoning per rispondere "ok":
+/// con budget piccoli finisce in finish_reason=length e restituisce vuoto.
+/// Spegnendolo alla fonte (--reasoning off) il budget torna a essere
+/// quello che serve alla risposta, non al monologo interiore.
+fn reasoning_off_for(model_name: &str, patterns: &str) -> bool {
+    let l = model_name.to_lowercase();
+    patterns
+        .split(',')
+        .map(|p| p.trim().to_lowercase())
+        .filter(|p| !p.is_empty())
+        .any(|p| l.contains(&p))
+}
+
 /// Context per modello. gemma-4-E4B supporta 64k; qwen2.5-coder 32k;
 /// gli altri (Qwen 3.5 4B/9B/35B, wizard) restano al default della config.
 /// Un context troppo alto su 8GB VRAM impedisce il load (KV cache).
@@ -777,6 +791,14 @@ async fn spawn_and_wait(
         cmd.arg("-ctv").arg(cache_v);
     }
 
+    // Pensiero spento per i modelli che lo sprecano (default: SingleTurn).
+    let off_patterns = std::env::var("BEELLAMA_REASONING_OFF_MATCH")
+        .unwrap_or_else(|_| "SingleTurn".to_string());
+    if reasoning_off_for(model_name, &off_patterns) {
+        info!("🧠 '{}': reasoning off (match '{}')", model_name, off_patterns);
+        cmd.arg("--reasoning").arg("off");
+    }
+
     if let Some(draft) = draft_model {
         let draft_path = state.models_dir.join(draft);
         if draft_path.exists() {
@@ -832,6 +854,15 @@ mod tests {
     fn il_proxy_manda_tutto_il_resto_su_chat() {
         assert_eq!(upstream_path("/v1/chat/completions"), "/v1/chat/completions");
         assert_eq!(upstream_path("/"), "/v1/chat/completions");
+    }
+
+    #[test]
+    fn reasoning_spento_solo_dove_deciso() {
+        assert!(reasoning_off_for("Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf", "SingleTurn"));
+        assert!(reasoning_off_for("qwen3.5-4b-instruct-singleturn.gguf", "SingleTurn"));
+        assert!(!reasoning_off_for("Qwen3.5-9B-Q4_K_M.gguf", "SingleTurn"));
+        assert!(!reasoning_off_for("qualsiasi.gguf", ""));
+        assert!(reasoning_off_for("Qwen3.5-9B-Heretic.gguf", "SingleTurn, Heretic"));
     }
 
     #[test]

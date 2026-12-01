@@ -137,9 +137,11 @@ pub async fn init_db(database_url: &str) -> anyhow::Result<SqlitePool> {
             .execute(&pool)
             .await;
     }
-    // Valorizza max_ctx per provider già in DB (i locali a ctx ridotto non
-    // devono mai ricevere prompt grandi — vedi REVIEW 31/08).
-    let _ = sqlx::query("UPDATE providers SET max_ctx = 4096 WHERE tier = 'local' AND max_ctx > 4096")
+    // Valorizza max_ctx per provider già in DB. I locali non devono ricevere
+    // prompt oltre il loro contesto reale — ma il tetto era 4096 e riportava
+    // giù anche modelli da 8192 (il 4B del nodo dichiara 8192: veniva trattato
+    // come se ne avesse metà). Ora si clampa solo sopra il vero limite.
+    let _ = sqlx::query("UPDATE providers SET max_ctx = 8192 WHERE tier = 'local' AND max_ctx > 8192")
         .execute(&pool)
         .await;
     let _ = sqlx::query("UPDATE providers SET max_ctx = 262144 WHERE tier != 'local' AND max_ctx < 262144")
