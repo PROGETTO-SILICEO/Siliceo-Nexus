@@ -42,6 +42,11 @@ pub struct AppState {
     /// Serializza i caricamenti: due richieste simultanee non devono
     /// lanciare due volte lo stesso modello.
     pub load_guard: Arc<Mutex<()>>,
+    /// Engine alternativo (llama.cpp upstream) per i modelli che il build
+    /// del nodo non conosce: 'lfm3' e 'spark2_5'. Vuoto = non usarlo.
+    /// L'upstream non ha TurboQuant: per lui la KV resta f16.
+    pub alt_bin: String,
+    pub alt_match: String,
     pub active_process: Arc<Mutex<Option<tokio::process::Child>>>,
     pub active_model: Arc<Mutex<String>>,
     pub client: reqwest::Client,
@@ -123,6 +128,9 @@ async fn main() -> anyhow::Result<()> {
         loaded_at_epoch: Arc::new(AtomicU64::new(0)),
         last_request_epoch: Arc::new(AtomicU64::new(0)),
         load_guard: Arc::new(Mutex::new(())),
+        alt_bin: std::env::var("BEELLAMA_ALT_BIN").unwrap_or_default(),
+        alt_match: std::env::var("BEELLAMA_ALT_MATCH")
+            .unwrap_or_else(|_| "LFM3,Spark".to_string()),
         active_process: Arc::new(Mutex::new(None)),
         active_model: Arc::new(Mutex::new("none".to_string())),
         // 900 s: una generazione lunga sul 35B (prefill ~11 t/s + decode) supera
@@ -245,12 +253,23 @@ async fn handle_list_models(State(state): State<AppState>) -> Json<serde_json::V
                             Ok(m) => (m.len(), path.is_symlink()),
                             Err(_) => (0, path.is_symlink()),
                         };
+                        let engine = if usa_engine_alternativo(&state.alt_bin, &state.alt_match, &filename) {
+                            "upstream"
+                        } else if !state.siliceo_match.is_empty()
+                            && filename.contains(&state.siliceo_match)
+                            && std::path::Path::new(&state.siliceo_bin).exists()
+                        {
+                            "sovrano"
+                        } else {
+                            "llama"
+                        };
                         models.push(serde_json::json!({
                             "id": filename,
                             "name": filename,
                             "size_bytes": size,
                             "path": path.to_string_lossy(),
-                            "symlink": is_symlink
+                            "symlink": is_symlink,
+                            "engine": engine
                         }));
                     }
                 }
@@ -373,6 +392,14 @@ async fn switch_once(
     // Per questo, se il primo avvio non riesce, si ritenta con cache f16/f16.
     let base_cache_k = payload.cache_k.clone().unwrap_or_else(|| state.default_cache_k.clone());
     let base_cache_v = payload.cache_v.clone().unwrap_or_else(|| state.default_cache_v.clone());
+    // L'engine alternativo (llama.cpp upstream) non conosce TurboQuant:
+    // dichiarare turbo4/turbo3_tcq sarebbe una bugia nel responso.
+    let usa_alt_qui = usa_engine_alternativo(&state.alt_bin, &state.alt_match, model_name);
+    let (base_cache_k, base_cache_v) = if usa_alt_qui {
+        ("f16".to_string(), "f16".to_string())
+    } else {
+        (base_cache_k, base_cache_v)
+    };
     let req_flash_attn = payload.flash_attn.clone().unwrap_or_else(|| state.default_flash_attn.clone());
     let model_ctx = payload.context_size.unwrap_or_else(|| context_for_model(model_name, state.context_size));
     // Motore sovrano: il limite VERO e' SILICEO_MAX_SEQ (spawn_and_wait lo
@@ -403,7 +430,10 @@ async fn switch_once(
         &req_flash_attn, &base_cache_k, &base_cache_v, slots, payload.draft_model.as_deref(),
     ).await;
 
-    if attempt.is_err() && !(base_cache_k == "f16" && base_cache_v == "f16") {
+    if attempt.is_err()
+        && !usa_alt_qui
+        && !(base_cache_k == "f16" && base_cache_v == "f16")
+    {
         info!("⚠️  Primo avvio non riuscito ({}): retry con cache f16/f16",
               attempt.as_ref().err().map(|s| s.as_str()).unwrap_or("?"));
         fallback_f16 = true;
@@ -700,13 +730,24 @@ fn upstream_path(request_path: &str) -> &'static str {
 /// con budget piccoli finisce in finish_reason=length e restituisce vuoto.
 /// Spegnendolo alla fonte (--reasoning off) il budget torna a essere
 /// quello che serve alla risposta, non al monologo interiore.
-fn reasoning_off_for(model_name: &str, patterns: &str) -> bool {
+fn matches_any(model_name: &str, patterns: &str) -> bool {
     let l = model_name.to_lowercase();
     patterns
         .split(',')
         .map(|p| p.trim().to_lowercase())
         .filter(|p| !p.is_empty())
         .any(|p| l.contains(&p))
+}
+
+fn reasoning_off_for(model_name: &str, patterns: &str) -> bool {
+    matches_any(model_name, patterns)
+}
+
+/// Il modello richiede l'engine alternativo (llama.cpp upstream)?
+fn usa_engine_alternativo(alt_bin: &str, alt_match: &str, model_name: &str) -> bool {
+    !alt_bin.trim().is_empty()
+        && std::path::Path::new(alt_bin).exists()
+        && matches_any(model_name, alt_match)
 }
 
 /// Context per modello. gemma-4-E4B supporta 64k; qwen2.5-coder 32k;
@@ -758,6 +799,18 @@ async fn spawn_and_wait(
         && model_name.contains(&state.siliceo_match)
         && std::path::Path::new(&state.siliceo_bin).exists();
 
+    // Terzo engine: llama.cpp upstream per le architetture che il build del
+    // nodo non conosce (lfm3, spark2_5). Stesso contratto HTTP, stessi flag
+    // base — ma NIENTE TurboQuant e niente --reasoning (non li ha).
+    let usa_alt = !usa_motore
+        && usa_engine_alternativo(&state.alt_bin, &state.alt_match, model_name);
+    if usa_alt {
+        info!(
+            "🔧 Modello '{}': avvio l'engine ALTERNATIVO ({})",
+            model_name, state.alt_bin
+        );
+    }
+
     let mut cmd = if usa_motore {
         info!("🧠 Modello '{}': avvio il MOTORE SOVRANO ({})", model_name, state.siliceo_bin);
         let mut c = tokio::process::Command::new(&state.siliceo_bin);
@@ -770,6 +823,8 @@ async fn spawn_and_wait(
             .arg("--max-seq")
             .arg(std::env::var("SILICEO_MAX_SEQ").unwrap_or_else(|_| "4096".to_string()));
         c
+    } else if usa_alt {
+        tokio::process::Command::new(&state.alt_bin)
     } else {
         tokio::process::Command::new(&state.beellama_bin)
     };
@@ -784,14 +839,17 @@ async fn spawn_and_wait(
         .stdout(std::process::Stdio::from(log_file))
         .stderr(std::process::Stdio::from(log_file2));
 
-    if !cache_k.is_empty() && cache_k != "f16" {
-        cmd.arg("-ctk").arg(cache_k);
-    }
-    if !cache_v.is_empty() && cache_v != "f16" {
-        cmd.arg("-ctv").arg(cache_v);
+    if !usa_alt {
+        if !cache_k.is_empty() && cache_k != "f16" {
+            cmd.arg("-ctk").arg(cache_k);
+        }
+        if !cache_v.is_empty() && cache_v != "f16" {
+            cmd.arg("-ctv").arg(cache_v);
+        }
     }
 
     // Pensiero spento per i modelli che lo sprecano (default: SingleTurn).
+    // Vale per entrambi i llama.cpp: l'upstream ha --reasoning.
     let off_patterns = std::env::var("BEELLAMA_REASONING_OFF_MATCH")
         .unwrap_or_else(|_| "SingleTurn".to_string());
     if reasoning_off_for(model_name, &off_patterns) {
@@ -854,6 +912,15 @@ mod tests {
     fn il_proxy_manda_tutto_il_resto_su_chat() {
         assert_eq!(upstream_path("/v1/chat/completions"), "/v1/chat/completions");
         assert_eq!(upstream_path("/"), "/v1/chat/completions");
+    }
+
+    #[test]
+    fn engine_alternativo_solo_se_configurato_e_esiste() {
+        assert!(usa_engine_alternativo("/bin/sh", "LFM3,Spark", "LFM3-1.7B-Q4_K_M.gguf"));
+        assert!(usa_engine_alternativo("/bin/sh", "LFM3,Spark", "Spark-X2.5-4B-Q8_0.gguf"));
+        assert!(!usa_engine_alternativo("/bin/sh", "LFM3,Spark", "Qwen3.5-9B-Q4_K_M.gguf"));
+        assert!(!usa_engine_alternativo("", "LFM3,Spark", "LFM3-1.7B-Q4_K_M.gguf"));
+        assert!(!usa_engine_alternativo("/non/esiste", "LFM3", "LFM3-1.7B-Q4_K_M.gguf"));
     }
 
     #[test]

@@ -90,14 +90,15 @@
 <text x="736" y="448" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="normal" fill="#1d2328" text-anchor="start">carica on-demand alla prima richiesta (~4 s) · idle unload 300 s · /unload · /status · /gpu · rollback</text>
 <text x="736" y="466" font-family="DejaVu Sans, sans-serif" font-size="10.8" font-weight="normal" fill="#1d2328" text-anchor="start">16 modelli GGUF in ~/inference/models · reasoning off per i modelli SingleTurn · symlink risolti (taglie vere)</text>
 <text x="736" y="486" font-family="DejaVu Sans, sans-serif" font-size="10.2" font-weight="normal" fill="#5b6770" text-anchor="start">/v1/chat/completions · /v1/completions · /v1/switch_model · /health</text>
-<rect x="720" y="534" width="410" height="128" rx="10" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.6"/>
+<rect x="720" y="534" width="410" height="146" rx="10" fill="#fff4d6" stroke="#b08a2e" stroke-width="1.6"/>
 <text x="736" y="558" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">llama-server  :8086</text>
 <text x="736" y="576" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">build 10102 (85e22ea0b)</text>
 <text x="736" y="596" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">4B SingleTurn (prod) · 9B · 9B Heretic</text>
 <text x="736" y="612" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">LFM2.5 2.6B · Spark 4B · gemma 12B/26B</text>
 <text x="736" y="628" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">faro/lfm/mini-faro · 0.5B · ctx 8192</text>
-<text x="736" y="648" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">KV turbo4/turbo3_tcq → f16 in fallback</text>
-<rect x="1150" y="534" width="430" height="128" rx="10" fill="#fde8d6" stroke="#c2762e" stroke-width="1.6"/>
+<text x="736" y="648" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#1d2328" text-anchor="start">engine alternativo: llama.cpp upstream</text>
+<text x="736" y="664" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#5b6770" text-anchor="start">per lfm3 e spark2_5 · KV f16 (niente TurboQuant)</text>
+<rect x="1150" y="534" width="430" height="146" rx="10" fill="#fde8d6" stroke="#c2762e" stroke-width="1.6"/>
 <text x="1166" y="558" font-family="DejaVu Sans, sans-serif" font-size="12.5" font-weight="bold" fill="#1d2328" text-anchor="start">Motore sovrano (solo 35B-A3B)</text>
 <text x="1166" y="576" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">siliceo-infer-core via gpu-exclusive.sh</text>
 <text x="1166" y="596" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#1d2328" text-anchor="start">22,29 GB di pesi, esperti streammati</text>
@@ -126,7 +127,7 @@
 <text x="736" y="880" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="normal" fill="#5b6770" text-anchor="start">adesso: 6 MiB usati — switcher freddo, GPU libera per il compito primario del momento</text>
 <rect x="1090" y="850" width="470" height="12" rx="6" fill="#e3e6e8" stroke="#c9ced2"/>
 <rect x="1090" y="850" width="4" height="12" rx="2" fill="#5a8f5a"/>
-<text x="720" y="926" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#a33" text-anchor="start">Modelli non caricabili da questo build: LFM3 (arch. lfm3) e Spark (spark2_5) — servono llama-upstream. Lo switcher fa rollback.</text>
+<text x="720" y="926" font-family="DejaVu Sans, sans-serif" font-size="10" font-weight="normal" fill="#2e6b3a" text-anchor="start">LFM3 e Spark: serviti dall'engine alternativo (llama.cpp upstream). Pensano: servono ~1024 token di budget, non 128.</text>
 <rect x="40" y="816" width="620" height="228" rx="12" fill="#f1f1ef" stroke="#9aa0a6" stroke-width="1.6"/>
 <text x="60" y="844" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="bold" fill="#1d2328" text-anchor="start">REGOLE CHE TENGONO IN PIEDI IL DISEGNO</text>
 <text x="60" y="868" font-family="DejaVu Sans, sans-serif" font-size="10.5" font-weight="bold" fill="#5b6770" text-anchor="start">19/10</text>

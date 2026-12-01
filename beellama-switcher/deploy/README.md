@@ -13,6 +13,9 @@ Copia di riferimento di questo file, per non doverla ricostruire a memoria.
 | `SILICEO_MAX_SEQ` | `4096` | è il limite **vero** dell'engine: il ctx dichiarato lo segue |
 | `BEELLAMA_LAZY_MODEL` | `Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf` | caricamento **on-demand** alla prima richiesta, non all'avvio |
 | `BEELLAMA_IDLE_UNLOAD_SEC` | `300` | dopo 5 min senza richieste il modello lascia la GPU (`0` = disattivo) |
+| `BEELLAMA_ALT_BIN` | `/home/alforiva/llama-upstream/build/bin/llama-server` | engine per le architetture che il build del nodo non conosce |
+| `BEELLAMA_ALT_MATCH` | `LFM3,Spark` | quali modelli vanno su quell'engine (match sul nome file) |
+| `BEELLAMA_REASONING_OFF_MATCH` | `SingleTurn` | modelli a cui passare `--reasoning off` |
 
 ## Aggiornare il binario
 
@@ -30,5 +33,6 @@ Verifica: `curl -s http://100.98.20.76:8080/health` e `/gpu`.
 ## Nota sui modelli che il build non conosce
 
 `LFM3-1.7B` (`lfm3`) e `Spark-X2.5` (`spark2_5`) **non** si caricano con il build del nodo
-(b10102 di agosto): servono `llama-upstream` su `:8091`. Lo switcher fa rollback, ma il
-modello resta nell'elenco: la selezione spetta a chi chiama.
+(b10102): lo switcher li avvia con `llama-upstream`. Quell'engine non ha TurboQuant, quindi
+la KV resta f16 (dichiarato nel responso di `/switch_model`). Entrambi pensano: **budget
+≥1024**, altrimenti restituiscono contenuto vuoto con `finish_reason=length`.

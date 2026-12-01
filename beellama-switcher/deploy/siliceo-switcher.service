@@ -15,6 +15,8 @@ Environment=BEELLAMA_BIN=/home/alforiva/inference/beellama_src/build/bin/llama-s
 Environment=BEELLAMA_PORT=8086
 Environment=BEELLAMA_CONTEXT=8192
 Environment=BEELLAMA_LAZY_MODEL=Qwen3.5-4B-Instruct-SingleTurn.Q4_K_M.gguf
+Environment=BEELLAMA_ALT_BIN=/home/alforiva/llama-upstream/build/bin/llama-server
+Environment=BEELLAMA_ALT_MATCH=LFM3,Spark
 Environment=BEELLAMA_IDLE_UNLOAD_SEC=300
 Environment=LISTEN_ADDR=100.98.20.76:8080
 Environment=SILICEO_ENGINE_BIN=/home/alforiva/siliceo-infer-core/scripts/gpu-exclusive.sh

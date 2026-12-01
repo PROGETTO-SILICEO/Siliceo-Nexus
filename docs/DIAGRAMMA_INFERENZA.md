@@ -88,12 +88,13 @@ flowchart TB
 | **llama.cpp build 10102** (`llama-server`) | nodo :8086 | attivo on-demand | 14 dei 16 GGUF |
 | **siliceo-infer-core** (motore sovrano) | nodo | attivo on-demand | solo 35B-A3B, esperti streammati, max-seq 4096 |
 | **Ollama** | centro :11434 | attivo | CPU, modelli piccoli |
-| **llama-upstream** | — | **non disponibile** | servirebbe per `lfm3` e `spark2_5` |
+| **llama-upstream** (commit `71efc55`, 3/11) | nodo `~/llama-upstream` | **disponibile**, avviato dallo switcher | `lfm3` e `spark2_5` (niente TurboQuant: KV f16) |
 | Provider cloud | remoto | 12 abilitati | free tier, in cascata |
 
-> Il build 10102 del nodo **non conosce** le architetture `lfm3` e `spark2_5`: LFM3-1.7B e
-> Spark-X2.5-4B restano nell'elenco ma non si caricano (`unknown model architecture`).
-> Lo switcher fa rollback sul modello precedente, non spegne il servizio.
+> Il build 10102 del nodo **non conosce** le architetture `lfm3` e `spark2_5`. Lo switcher
+> avvia per quei due modelli l'**engine alternativo** (`BEELLAMA_ALT_BIN`, `BEELLAMA_ALT_MATCH`),
+> sempre uno alla volta. Entrambi **pensano**: con budget 128 restituiscono vuoto, con 1024
+> rispondono (LFM3: 276 token di pensiero per dire `lfm`; Spark: 50 token).
 
 ---
 
@@ -105,8 +106,8 @@ flowchart TB
 | `Qwen_Qwen3.5-35B-A3B-Q4_K_M.gguf` | 22,29 GB | motore sovrano | caricabile, lento |
 | `Qwen3.5-9B-Q4_K_M.gguf` | 6,17 GB | llama-server | caricabile |
 | `Qwen3.5-9B-...Heretic-NEO-MAX-MTP-Q4_K_M.gguf` | 6,98 GB | llama-server | caricabile |
-| `Spark-X2.5-4B-Q8_0.gguf` | 4,38 GB | llama-server | **non caricabile** (`spark2_5`) |
-| `LFM3-1.7B-Q4_K_M.gguf` | 1,10 GB | llama-server | **non caricabile** (`lfm3`) |
+| `Spark-X2.5-4B-Q8_0.gguf` | 4,38 GB | **upstream** | caricabile (serve budget ≥1024) |
+| `LFM3-1.7B-Q4_K_M.gguf` | 1,10 GB | **upstream** | caricabile (serve budget ≥1024) |
 | `LFM2.5-2.6B-Q4_K_M.gguf` | 1,67 GB | llama-server | caricabile (fallback f16) |
 | `gemma-4-12B-it-IQ3_XS.gguf` | 5,53 GB | llama-server | caricabile (symlink) |
 | `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | 16,95 GB | llama-server | non entra in 8 GB (symlink) |
@@ -164,6 +165,8 @@ ssh nodo2070 '~/bin/gpu-broker run --name fooocus --need 6000 -- ~/fooocus-studi
 # stato del broker
 ssh nodo2070 '~/bin/gpu-broker status --json'
 ```
+
+`/v1/models` dichiara per ogni modello **quale engine lo serve** (`llama`, `upstream`, `sovrano`).
 
 **Comportamento automatico:** prima richiesta → carica (~4 s). 300 s senza richieste →
 scarica. Se la VRAM libera non basta (Fooocus al lavoro) → **503** con i MiB richiesti e
